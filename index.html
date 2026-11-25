@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الإشارات | أجندة الاستدعاءات</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Tahoma, Arial, sans-serif; background: #f2f4f3; color: #1c2b26; padding: 14px; }
+  .wrap { max-width: 580px; margin: 0 auto; }
+  h1 { font-size: 23px; text-align: center; color: #14532d; margin: 6px 0 2px; }
+  .sub { text-align: center; color: #5b6b63; font-size: 14px; margin-bottom: 12px; }
+  .card { background: #fff; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  label { display: block; font-size: 14px; font-weight: bold; margin: 10px 0 5px; }
+  input, select, textarea { width: 100%; padding: 12px; font-size: 17px; border: 1.5px solid #c9d4ce; border-radius: 10px; background: #fbfcfb; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #16a34a; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .roles { display: flex; gap: 10px; margin-bottom: 12px; }
+  .roles button { flex: 1; padding: 16px 8px; font-size: 18px; font-weight: bold; border-radius: 12px; border: 2px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; }
+  .roles button.on { background: #14532d; color: #fff; border-color: #14532d; }
+  .kinds { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+  .kinds button { flex: 1; min-width: 70px; padding: 12px 4px; font-size: 16px; font-weight: bold; border-radius: 10px; border: 2px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; }
+  .kinds button.on { background: #b45309; color: #fff; border-color: #b45309; }
+  .add { width: 100%; margin-top: 14px; padding: 15px; font-size: 19px; font-weight: bold; color: #fff; background: #14532d; border: none; border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .gold { width: 100%; padding: 14px; font-size: 17px; font-weight: bold; color: #fff; background: #b45309; border: none; border-radius: 10px; cursor: pointer; font-family: inherit; margin-bottom: 8px; }
+  .ghost { width: 100%; padding: 12px; font-size: 15px; font-weight: bold; color: #14532d; background: #fff; border: 2px solid #14532d; border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .person { border-right: 5px solid #16a34a; }
+  .person .name { font-size: 19px; font-weight: bold; }
+  .person .info { color: #44554c; font-size: 15px; margin-top: 4px; line-height: 1.8; }
+  .chip { display: inline-block; font-size: 13px; font-weight: bold; padding: 2px 10px; border-radius: 20px; background: #e7efe9; color: #14532d; }
+  .chip.warn { background: #fee2e2; color: #b91c1c; }
+  .chip.soon { background: #fef3c7; color: #92400e; }
+  .btns { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
+  .btn { flex: 1; min-width: 96px; text-align: center; text-decoration: none; padding: 12px 6px; font-size: 16px; font-weight: bold; border-radius: 10px; color: #fff; border: none; cursor: pointer; font-family: inherit; }
+  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; }
+  .status { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .status button { flex: 1; min-width: 80px; padding: 10px 4px; font-size: 14px; border-radius: 8px; border: 1.5px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; }
+  .status button.on { background: #dcfce7; border-color: #16a34a; font-weight: bold; }
+  .del { margin-top: 9px; background: none; border: none; color: #b91c1c; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .empty { text-align: center; color: #5b6b63; padding: 18px; font-size: 15px; }
+  h2 { font-size: 18px; color: #14532d; margin: 16px 0 8px; }
+  .mic { background: #e7efe9; border: 2px solid #14532d; color: #14532d; border-radius: 10px; padding: 10px; font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit; width: 100%; margin-top: 6px; }
+  .hidden { display: none; }
+  #toast { position: fixed; bottom: 18px; right: 50%; transform: translateX(50%); background: #14532d; color: #fff; padding: 11px 20px; border-radius: 24px; font-size: 15px; font-weight: bold; display: none; z-index: 9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>أجندة الاستدعاءات</h1>
+  <p class="sub">النيابة الإدارية بملوي</p>
+
+  <div id="loginView" class="card">
+    <label style="margin-top:0">اسم المستخدم</label>
+    <input id="loginUser" placeholder="اكتب اسم المستخدم" autocomplete="username">
+    <label>كلمة السر</label>
+    <input id="loginPass" type="password" inputmode="numeric" placeholder="اكتب كلمة السر" autocomplete="current-password">
+    <p id="loginErr" style="color:#b91c1c;font-size:14px;margin-top:8px"></p>
+    <button class="add" onclick="doLogin()">تسجيل الدخول</button>
+  </div>
+
+  <div id="appView" class="hidden">
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
+    <span style="font-size:15px">أنت داخل بصفة: <b id="whoAmI"></b></span>
+    <button class="del" style="margin:0;font-size:14px" onclick="doLogout()">تسجيل خروج</button>
+  </div>
+
+  <!-- شاشة وكيل النيابة -->
+  <div id="prosecutorView">
+    <div class="card">
+      <label>اسم المطلوب</label>
+      <input id="fName" list="savedNames" placeholder="اكتب الاسم" autocomplete="off">
+      <datalist id="savedNames"></datalist>
+      <button class="mic" id="micBtn" onclick="voiceName()">🎤 إدخال الاسم بالصوت</button>
+
+      <label>الصفة</label>
+      <div class="kinds" id="kindBtns">
+        <button data-k="شاهد" onclick="setKind(this)">شاهد</button>
+        <button data-k="شاكي" onclick="setKind(this)">شاكي</button>
+        <button data-k="مشكو في حقه" onclick="setKind(this)">مشكو في حقه</button>
+        <button data-k="موظف" onclick="setKind(this)">موظف</button>
+      </div>
+
+      <label>رقم الموبايل</label>
+      <input id="fPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx">
+
+      <label>طريقة الوصول</label>
+      <select id="fReach">
+        <option value="رقم محفوظ">رقم محفوظ</option>
+        <option value="السنترال">السنترال</option>
+        <option value="جهة العمل">جهة العمل</option>
+      </select>
+
+      <div class="row">
+        <div>
+          <label>يوم الحضور</label>
+          <input id="fDate" type="date">
+        </div>
+        <div>
+          <label>الساعة</label>
+          <input id="fTime" type="time">
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>رقم القضية (اختياري)</label>
+          <input id="fCase" inputmode="numeric" placeholder="مثال: 123">
+        </div>
+        <div>
+          <label>لسنة</label>
+          <input id="fYear" inputmode="numeric" placeholder="2026">
+        </div>
+      </div>
+
+      <label>ملاحظة (اختياري)</label>
+      <input id="fNote" placeholder="أي ملاحظة">
+
+      <button class="add" onclick="addSummons()">➕ إضافة الطلب</button>
+    </div>
+
+    <div class="card">
+      <label style="margin-top:0">رقم واتساب السكرتير</label>
+      <input id="secPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx">
+      <div style="height:10px"></div>
+      <button class="gold" onclick="sendToSecretary()">📩 إرسال المطلوبين للسكرتير</button>
+      <button class="ghost" onclick="copyList()">نسخ قائمة المطلوبين</button>
+    </div>
+
+    <div class="card">
+      <label style="margin-top:0">بيانات دخول وكيل النيابة</label>
+      <input id="accPU" placeholder="اسم المستخدم">
+      <div style="height:8px"></div>
+      <input id="accPP" placeholder="كلمة السر">
+      <label>بيانات دخول السكرتير</label>
+      <input id="accSU" placeholder="اسم المستخدم">
+      <div style="height:8px"></div>
+      <input id="accSP" placeholder="كلمة السر">
+      <div style="height:10px"></div>
+      <button class="ghost" onclick="saveAccounts()">حفظ بيانات الدخول</button>
+    </div>
+
+    <div class="card">
+      <label style="margin-top:0">ربط السكرتير بوكيل النيابة</label>
+      <p style="font-size:13px;color:#5b6b63;line-height:1.9">أضف حساب وكيل نيابة، ثم أضف سكرتيره واختر الوكيل التابع له. كل سكرتير يشاهد طلبات وكيله فقط.</p>
+      <label>حساب وكيل نيابة جديد</label>
+      <input id="nuUser" placeholder="اسم المستخدم">
+      <div style="height:8px"></div>
+      <input id="nuPass" placeholder="كلمة السر">
+      <div style="height:10px"></div>
+      <button class="ghost" onclick="addUser('prosecutor')">➕ إضافة وكيل نيابة</button>
+      <label>حساب سكرتير جديد</label>
+      <input id="nsUser" placeholder="اسم المستخدم">
+      <div style="height:8px"></div>
+      <input id="nsPass" placeholder="كلمة السر">
+      <label>تابع لوكيل النيابة</label>
+      <select id="nsBoss"></select>
+      <div style="height:10px"></div>
+      <button class="ghost" onclick="addUser('secretary')">➕ إضافة سكرتير</button>
+      <div id="usersList" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- قائمة الطلبات -->
+  <h2 id="todayTitle">مطلوبو اليوم وبكرة</h2>
+  <div id="soonList"></div>
+
+  <h2>كل الطلبات</h2>
+  <div id="list"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js";
+import { initializeFirestore, collection, addDoc, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCftEdSY2LSpkiMBZ-Y7FNiRaItcRkE3no",
+  authDomain: "agenda-estedaa.firebaseapp.com",
+  projectId: "agenda-estedaa",
+  storageBucket: "agenda-estedaa.firebasestorage.app",
+  messagingSenderId: "192385803510",
+  appId: "1:192385803510:web:68885f030eb06a7d4478d7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+
+let authData = null;
+try { authData = JSON.parse(localStorage.getItem('esharat_auth2') || 'null'); } catch (e) { authData = null; }
+if (!authData && localStorage.getItem('esharat_auth')) {
+  const r0 = localStorage.getItem('esharat_auth');
+  authData = { role: r0, user: r0 === 'prosecutor' ? 'Admin' : 'Ahmed', boss: r0 === 'secretary' ? 'Admin' : '' };
+}
+let role = authData ? authData.role : 'prosecutor';
+let currentUser = authData ? authData.user : '';
+let users = [];
+let accounts = {
+  prosecutor: { user: 'Admin', pass: '1998' },
+  secretary: { user: 'Ahmed', pass: '2026' }
+};
+let kind = '';
+
+function ownerId() { return role === 'secretary' ? (authData && authData.boss ? authData.boss : accounts.prosecutor.user) : (currentUser || accounts.prosecutor.user); }
+function visibleSummons() { const o = ownerId(); return summons.filter(e => (e.owner || accounts.prosecutor.user) === o); }
+let summons = [];
+let contacts = {};
+let secretaryPhone = '';
+
+const STATUSES = ['لم يُخطر', 'تم الاتصال', 'أكد الحضور', 'حضر', 'تخلف'];
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2200);
+}
+window.toast = toast;
+
+function normDigits(s) {
+  return ('' + s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+}
+function finishLogin(a) {
+  authData = a; role = a.role; currentUser = a.user;
+  localStorage.setItem('esharat_auth2', JSON.stringify(a));
+  document.getElementById('loginErr').textContent = '';
+  render(); toast('تم تسجيل الدخول');
+}
+window.doLogin = function() {
+  const u = document.getElementById('loginUser').value.trim().toLowerCase();
+  const p = normDigits(document.getElementById('loginPass').value.trim());
+  const found = users.find(x => (x.user || '').toLowerCase() === u && normDigits(x.pass) === p);
+  if (found) { finishLogin({ role: found.role, user: found.user, boss: found.boss || '' }); return; }
+  const roles = ['prosecutor', 'secretary'];
+  for (let i = 0; i < roles.length; i++) {
+    const r = roles[i];
+    if (accounts[r].user.toLowerCase() === u && normDigits(accounts[r].pass) === p) {
+      finishLogin({ role: r, user: accounts[r].user, boss: r === 'secretary' ? accounts.prosecutor.user : '' });
+      return;
+    }
+  }
+  document.getElementById('loginErr').textContent = 'اسم المستخدم أو كلمة السر غير صحيحة';
+};
+window.doLogout = function() {
+  authData = null;
+  localStorage.removeItem('esharat_auth2');
+  localStorage.removeItem('esharat_auth');
+  render();
+};
+window.addUser = async function(kindRole) {
+  const isP = kindRole === 'prosecutor';
+  const u = document.getElementById(isP ? 'nuUser' : 'nsUser').value.trim();
+  const p = document.getElementById(isP ? 'nuPass' : 'nsPass').value.trim();
+  const boss = isP ? '' : document.getElementById('nsBoss').value;
+  if (!u || !p) { toast('اكتب اسم المستخدم وكلمة السر'); return; }
+  if (!isP && !boss) { toast('اختر وكيل النيابة التابع له'); return; }
+  const taken = users.some(x => (x.user || '').toLowerCase() === u.toLowerCase()) ||
+    accounts.prosecutor.user.toLowerCase() === u.toLowerCase() ||
+    accounts.secretary.user.toLowerCase() === u.toLowerCase();
+  if (taken) { toast('اسم المستخدم موجود من قبل'); return; }
+  try {
+    await setDoc(doc(db, 'users', u), { user: u, pass: p, role: kindRole, boss: boss });
+    document.getElementById(isP ? 'nuUser' : 'nsUser').value = '';
+    document.getElementById(isP ? 'nuPass' : 'nsPass').value = '';
+    toast('تمت الإضافة');
+  } catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.delUser = async function(u) {
+  if (!confirm('حذف حساب ' + u + '؟')) return;
+  try { await deleteDoc(doc(db, 'users', u)); toast('تم الحذف'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.saveAccounts = async function() {
+  const pu = document.getElementById('accPU').value.trim(), pp = document.getElementById('accPP').value.trim();
+  const su = document.getElementById('accSU').value.trim(), sp = document.getElementById('accSP').value.trim();
+  if (!pu || !pp || !su || !sp) { toast('املأ كل بيانات الدخول'); return; }
+  accounts = { prosecutor: { user: pu, pass: pp }, secretary: { user: su, pass: sp } };
+  try {
+    await setDoc(doc(db, 'settings', 'main'), { accounts: accounts }, { merge: true });
+    toast('تم حفظ بيانات الدخول');
+  } catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+
+function normPhone(p) {
+  p = (p || '').replace(/[^0-9]/g, '');
+  if (p.indexOf('0020') === 0) p = p.substring(2);
+  if (p.charAt(0) === '0') p = '20' + p.substring(1);
+  return p;
+}
+function fmtDate(dstr) {
+  if (!dstr) return '';
+  const d = new Date(dstr + 'T00:00:00');
+  const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  return days[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+}
+function fmtTime(t) {
+  if (!t) return '';
+  const x = t.split(':'); let h = parseInt(x[0], 10);
+  const suf = h >= 12 ? 'مساءً' : 'صباحاً';
+  let h12 = h % 12; if (h12 === 0) h12 = 12;
+  return h12 + ':' + x[1] + ' ' + suf;
+}
+function esc(s) { return ('' + (s || '')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function dayDiff(dstr) {
+  const n = new Date(); n.setHours(0,0,0,0);
+  const d = new Date(dstr + 'T00:00:00');
+  return Math.round((d - n) / 86400000);
+}
+function msgText(e) {
+  return ['السلام عليكم',
+    'معك النيابة الإدارية بملوي',
+    'مطلوب حضور ' + e.name + ' للتحقيق في القضية رقم ' + (e.caseNo || '—') + ' لسنة ' + (e.year || ''),
+    'وذلك يوم ' + fmtDate(e.date) + ' الساعة ' + fmtTime(e.time),
+    'يجب إحضار بطاقة الرقم القومي، وعدم التخلف عن الحضور'].join('\n');
+}
+
+window.setRole = function(r) {
+  role = r; localStorage.setItem('esharat_role', r); render();
+};
+window.setKind = function(btn) {
+  kind = btn.getAttribute('data-k');
+  document.querySelectorAll('#kindBtns button').forEach(b => b.classList.toggle('on', b === btn));
+};
+
+window.voiceName = function() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('المتصفح لا يدعم الإدخال بالصوت'); return; }
+  const rec = new SR(); rec.lang = 'ar-EG';
+  rec.onresult = function(ev) { document.getElementById('fName').value = ev.results[0][0].transcript; };
+  rec.onerror = function() { toast('لم يتم سماع الاسم، حاول مرة أخرى'); };
+  rec.start(); toast('اتكلم وقول الاسم');
+};
+
+window.addSummons = async function() {
+  const name = document.getElementById('fName').value.trim();
+  const phone = normPhone(document.getElementById('fPhone').value);
+  const reach = document.getElementById('fReach').value;
+  const date = document.getElementById('fDate').value;
+  const time = document.getElementById('fTime').value;
+  const caseNo = document.getElementById('fCase').value.trim();
+  const year = document.getElementById('fYear').value.trim() || ('' + new Date().getFullYear());
+  const note = document.getElementById('fNote').value.trim();
+  if (!name || !kind || !date || !time) { toast('املأ الاسم والصفة واليوم والساعة'); return; }
+  if (reach === 'رقم محفوظ' && !phone) { toast('اكتب رقم الموبايل'); return; }
+  try {
+    await addDoc(collection(db, 'summons'), {
+      name, kind, phone, reach, date, time, caseNo, year, note,
+      owner: ownerId(),
+      status: 'لم يُخطر', createdAt: Date.now()
+    });
+    if (phone) await setDoc(doc(db, 'contacts', name), { name, phone });
+    document.getElementById('fName').value = '';
+    document.getElementById('fPhone').value = '';
+    document.getElementById('fCase').value = '';
+    document.getElementById('fNote').value = '';
+    toast('تمت إضافة الطلب');
+  } catch (e) { toast('حدث خطأ، تأكد من الإنترنت وحاول مرة أخرى'); }
+};
+
+window.setStatus = async function(id, st) {
+  try { await updateDoc(doc(db, 'summons', id), { status: st }); toast('تم تسجيل: ' + st); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.reschedule = async function(id) {
+  const nd = prompt('اكتب اليوم الجديد (مثال 2026-11-30):');
+  if (!nd) return;
+  const nt = prompt('اكتب الساعة الجديدة (مثال 11:00):');
+  if (!nt) return;
+  try { await updateDoc(doc(db, 'summons', id), { date: nd, time: nt, status: 'لم يُخطر' }); toast('تم التأجيل'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.delSummons = async function(id) {
+  if (!confirm('حذف هذا الطلب؟')) return;
+  try { await deleteDoc(doc(db, 'summons', id)); toast('تم الحذف'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.copyMsg = function(id) {
+  const e = summons.find(x => x.id === id); if (!e) return;
+  navigator.clipboard.writeText(msgText(e)).then(() => toast('تم نسخ الرسالة'));
+};
+function listText() {
+  const items = visibleSummons().filter(e => dayDiff(e.date) >= 0)
+    .sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+  if (!items.length) return '';
+  let out = 'مطلوبو الحضور للتحقيق - النيابة الإدارية بملوي';
+  let lastDate = '';
+  items.forEach(e => {
+    if (e.date !== lastDate) { out += '\n\nيوم ' + fmtDate(e.date) + ':'; lastDate = e.date; }
+    out += '\n- ' + e.name + ' (' + e.kind + ') - الساعة ' + fmtTime(e.time);
+  });
+  return out;
+}
+window.copyList = function() {
+  const t = listText();
+  if (!t) { toast('لا توجد طلبات قادمة'); return; }
+  navigator.clipboard.writeText(t).then(() => toast('تم نسخ القائمة'));
+};
+window.sendToSecretary = async function() {
+  const p = normPhone(document.getElementById('secPhone').value || secretaryPhone);
+  if (!p) { toast('اكتب رقم واتساب السكرتير أولًا'); return; }
+  const t = listText();
+  if (!t) { toast('لا توجد طلبات قادمة'); return; }
+  try { await setDoc(doc(db, 'settings', 'main'), { secretaryPhone: p }, { merge: true }); } catch (e) {}
+  window.open('https://wa.me/' + p + '?text=' + encodeURIComponent(t), '_blank');
+};
+
+function cardHTML(e, conflict) {
+  const isSec = role === 'secretary';
+  const wa = 'https://wa.me/' + e.phone + '?text=' + encodeURIComponent(msgText(e));
+  let h = '<div class="card person">' +
+    '<div class="name">' + esc(e.name) + ' <span class="chip">' + esc(e.kind) + '</span></div>' +
+    '<div class="info">الحضور: ' + fmtDate(e.date) + ' - الساعة ' + fmtTime(e.time) + '<br>' +
+    'الحالة: <b>' + esc(e.status) + '</b> - الوصول: ' + esc(e.reach) +
+    (isSec ? '' : (e.caseNo ? '<br>قضية ' + esc(e.caseNo) + ' لسنة ' + esc(e.year) : '') + (e.note ? '<br>ملاحظة: ' + esc(e.note) : '')) +
+    '</div>' +
+    (conflict ? '<span class="chip warn">⚠ موعد مكرر: مطلوب آخر في نفس الساعة</span> ' : '') +
+    (dayDiff(e.date) === 1 ? '<span class="chip soon">⏰ الحضور بكرة</span>' : '') +
+    '<div class="btns">' +
+      (e.phone ? '<a class="btn wa" target="_blank" href="' + wa + '">واتساب</a>' +
+                 '<a class="btn call" href="tel:+' + e.phone + '">اتصال</a>' : '') +
+      '<button class="btn copy" onclick="copyMsg(\'' + e.id + '\')">نسخ الرسالة</button>' +
+    '</div>' +
+    '<div class="status">' +
+      '<button class="' + (e.status === 'تم الاتصال' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'تم الاتصال\')">تم إبلاغه</button>' +
+      '<button class="' + (e.status === 'أكد الحضور' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'أكد الحضور\')">أكد الحضور</button>' +
+      '<button onclick="setStatus(\'' + e.id + '\',\'لم يُخطر\')">لم يرد</button>' +
+      '<button onclick="reschedule(\'' + e.id + '\')">تأجيل</button>' +
+      '<button class="' + (e.status === 'حضر' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'حضر\')">حضر</button>' +
+      '<button class="' + (e.status === 'تخلف' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'تخلف\')">تخلف</button>' +
+    '</div>' +
+    (isSec ? '' : '<button class="del" onclick="delSummons(\'' + e.id + '\')">حذف الطلب</button>') +
+  '</div>';
+  return h;
+}
+
+function render() {
+  const logged = !!authData;
+  document.getElementById('loginView').classList.toggle('hidden', logged);
+  document.getElementById('appView').classList.toggle('hidden', !logged);
+  if (!logged) return;
+  document.getElementById('whoAmI').textContent = (role === 'prosecutor' ? 'وكيل النيابة' : 'سكرتير التحقيق') + ' - ' + currentUser;
+  document.getElementById('prosecutorView').classList.toggle('hidden', role !== 'prosecutor');
+  if (secretaryPhone && !document.getElementById('secPhone').value)
+    document.getElementById('secPhone').value = secretaryPhone.length === 12 && secretaryPhone.indexOf('20') === 0 ? '0' + secretaryPhone.substring(2) : secretaryPhone;
+
+  const bossSel = document.getElementById('nsBoss');
+  if (bossSel) {
+    const bosses = [accounts.prosecutor.user].concat(users.filter(x => x.role === 'prosecutor').map(x => x.user));
+    const cur = bossSel.value;
+    bossSel.innerHTML = bosses.map(b => '<option value="' + esc(b) + '">' + esc(b) + '</option>').join('');
+    if (bosses.indexOf(cur) >= 0) bossSel.value = cur;
+    document.getElementById('usersList').innerHTML = users.length ? users.map(x =>
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #eef2ef"><span style="font-size:14px">' + esc(x.user) + ' - ' + (x.role === 'prosecutor' ? 'وكيل نيابة' : 'سكرتير تابع لـ ' + esc(x.boss || '')) + '</span><button class="del" style="margin:0" onclick="delUser(\'' + esc(x.user) + '\')">حذف</button></div>').join('')
+      : '<p style="font-size:13px;color:#5b6b63">لا توجد حسابات مضافة بعد</p>';
+  }
+
+  const dl = document.getElementById('savedNames'); dl.innerHTML = '';
+  Object.keys(contacts).forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+
+  const counts = {};
+  visibleSummons().forEach(e => { const k = e.date + ' ' + e.time; counts[k] = (counts[k] || 0) + 1; });
+  const sorted = visibleSummons().sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+  const soon = sorted.filter(e => dayDiff(e.date) === 0 || dayDiff(e.date) === 1);
+  document.getElementById('soonList').innerHTML = soon.length
+    ? soon.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
+    : '<div class="card empty">لا يوجد مطلوبون اليوم أو بكرة</div>';
+
+  document.getElementById('list').innerHTML = sorted.length
+    ? sorted.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
+    : '<div class="card empty">لا توجد طلبات بعد</div>';
+}
+
+document.getElementById('fName').addEventListener('change', function() {
+  const p = contacts[this.value.trim()];
+  if (p) document.getElementById('fPhone').value = p.length === 12 && p.indexOf('20') === 0 ? '0' + p.substring(2) : p;
+});
+document.getElementById('secPhone').addEventListener('change', async function() {
+  const p = normPhone(this.value); if (!p) return;
+  try { await setDoc(doc(db, 'settings', 'main'), { secretaryPhone: p }, { merge: true }); } catch (e) {}
+});
+
+onSnapshot(collection(db, 'summons'), snap => {
+  summons = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  render();
+}, (err) => toast('تعذر تحميل الطلبات (' + (err && err.code ? err.code : 'خطأ') + ')'));
+onSnapshot(collection(db, 'users'), snap => {
+  users = snap.docs.map(d => d.data());
+  render();
+});
+onSnapshot(collection(db, 'contacts'), snap => {
+  contacts = {}; snap.docs.forEach(d => { contacts[d.data().name] = d.data().phone; });
+  render();
+});
+onSnapshot(doc(db, 'settings', 'main'), d => {
+  if (d.exists()) {
+    secretaryPhone = d.data().secretaryPhone || '';
+    if (d.data().accounts) {
+      accounts = d.data().accounts;
+      const f = [['accPU','prosecutor','user'],['accPP','prosecutor','pass'],['accSU','secretary','user'],['accSP','secretary','pass']];
+      f.forEach(([id, r, k]) => { const el = document.getElementById(id); if (el) el.value = accounts[r][k]; });
+    }
+    render();
+  }
+});
+render();
+</script>
+</body>
+</html>
