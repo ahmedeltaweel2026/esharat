@@ -33,7 +33,7 @@
   .chip.soon { background: #fef3c7; color: #92400e; }
   .btns { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
   .btn { flex: 1; min-width: 96px; text-align: center; text-decoration: none; padding: 12px 6px; font-size: 16px; font-weight: bold; border-radius: 10px; color: #fff; border: none; cursor: pointer; font-family: inherit; }
-  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; }
+  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; } .auto { background: #b45309; }
   .status { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
   .status button { flex: 1; min-width: 80px; padding: 10px 4px; font-size: 14px; border-radius: 8px; border: 1.5px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; }
   .status button.on { background: #dcfce7; border-color: #16a34a; font-weight: bold; }
@@ -451,6 +451,27 @@ window.copyMsg = function(id) {
   const e = summons.find(x => x.id === id); if (!e) return;
   navigator.clipboard.writeText(msgText(e)).then(() => toast('تم نسخ الرسالة'));
 };
+window.autoSend = async function(id) {
+  const e = summons.find(x => x.id === id); if (!e) return;
+  if (!e.phone) { toast('لا يوجد رقم هاتف لهذا المطلوب'); return; }
+  toast('جارٍ الإرسال...');
+  try {
+    const r = await fetch('/api/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: e.phone, name: e.name, caseNo: e.caseNo || '—', year: e.year || '—', date: fmtDate(e.date), time: fmtTime(e.time) })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      try { await updateDoc(doc(db, 'summons', id), { status: 'تم الاتصال' }); } catch (err) {}
+      toast('تم الإرسال التلقائي بنجاح');
+    } else if (d.error === 'not_configured') {
+      toast('الإرسال التلقائي لسه بيجهز، الربط مؤجل');
+    } else {
+      toast('لم يتم الإرسال، حاول مرة أخرى');
+    }
+  } catch (err) { toast('لم يتم الإرسال، حاول مرة أخرى'); }
+};
 function listText() {
   const items = visibleSummons().filter(e => dayDiff(e.date) >= 0)
     .sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -492,6 +513,7 @@ function cardHTML(e, conflict) {
       (e.phone ? '<a class="btn wa" target="_blank" href="' + wa + '">واتساب</a>' +
                  '<a class="btn call" href="tel:+' + e.phone + '">اتصال</a>' : '') +
       '<button class="btn copy" onclick="copyMsg(\'' + e.id + '\')">نسخ الرسالة</button>' +
+      (e.phone ? '<button class="btn auto" onclick="autoSend(\'' + e.id + '\')">📤 إرسال تلقائي</button>' : '') +
     '</div>' +
     '<div class="status">' +
       '<button class="' + (e.status === 'تم الاتصال' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'تم الاتصال\')">تم إبلاغه</button>' +
