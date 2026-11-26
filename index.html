@@ -142,6 +142,13 @@
     </div>
 
     <div class="card">
+      <label style="margin-top:0">🔗 ربط رقم واتساب الإرسال</label>
+      <p style="font-size:13px;color:#5b6b63;line-height:1.9">ربط الرقم خطوة منفصلة تمامًا عن باقي النظام. تقدر تربط رقم جديد أو تغيّر الرقم في أي وقت من صفحة الربط المستقلة، من غير ما يأثر على الطلبات أو الرسائل.</p>
+      <div id="waLinkState" style="font-size:14px;margin-bottom:8px">الحالة: لا يوجد رقم مربوط بعد</div>
+      <button class="gold" onclick="window.open('rabt.html','_blank')">فتح صفحة الربط</button>
+    </div>
+
+    <div class="card">
       <label style="margin-top:0">بيانات دخول وكيل النيابة</label>
       <input id="accPU" placeholder="اسم المستخدم">
       <div style="height:8px"></div>
@@ -221,6 +228,7 @@ function visibleSummons() { const o = ownerId(); return summons.filter(e => (e.o
 let summons = [];
 let contacts = {};
 let secretaryPhone = '';
+let waPhoneId = '';
 const DEFAULT_TPL = ['السلام عليكم',
   'معك النيابة الإدارية بملوي',
   'مطلوب حضور {الاسم} للتحقيق في القضية رقم {رقم القضية} لسنة {السنة}',
@@ -459,7 +467,7 @@ window.autoSend = async function(id) {
     const r = await fetch('/api/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: e.phone, name: e.name, caseNo: e.caseNo || '—', year: e.year || '—', date: fmtDate(e.date), time: fmtTime(e.time) })
+      body: JSON.stringify({ to: e.phone, phoneId: waPhoneId, name: e.name, caseNo: e.caseNo || '—', year: e.year || '—', date: fmtDate(e.date), time: fmtTime(e.time) })
     });
     const d = await r.json();
     if (d.ok) {
@@ -590,6 +598,9 @@ onSnapshot(collection(db, 'contacts'), snap => {
 onSnapshot(doc(db, 'settings', 'main'), d => {
   if (d.exists()) {
     secretaryPhone = d.data().secretaryPhone || '';
+    waPhoneId = d.data().waPhoneId || '';
+    const wl = document.getElementById('waLinkState');
+    if (wl) wl.textContent = waPhoneId ? ('الحالة: يوجد رقم مربوط حاليًا (المعرّف ' + waPhoneId + ')') : 'الحالة: لا يوجد رقم مربوط بعد';
     if (typeof d.data().msgTpl === 'string' && d.data().msgTpl) {
       msgTpl = d.data().msgTpl;
       const ta = document.getElementById('tplText');
