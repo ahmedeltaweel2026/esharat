@@ -128,6 +128,20 @@
     </div>
 
     <div class="card">
+      <label style="margin-top:0">📝 رسالة الاستدعاء والقوالب</label>
+      <p style="font-size:13px;color:#5b6b63;line-height:1.9">اكتب نص الرسالة، والرموز دي هتتبدل ببيانات كل مطلوب: {الاسم} {الصفة} {رقم القضية} {السنة} {اليوم} {الساعة}</p>
+      <textarea id="tplText" rows="7" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #d8dcd9;border-radius:10px;font-family:inherit;font-size:15px;line-height:1.9"></textarea>
+      <div style="height:8px"></div>
+      <button class="ghost" onclick="previewTpl()">👁 معاينة الرسالة</button>
+      <button class="ghost" onclick="saveTpl()">💾 حفظ كرسالة حالية</button>
+      <label>حفظ النص الحالي كقالب جديد باسم</label>
+      <input id="tplName" placeholder="مثال: استدعاء، تذكير">
+      <div style="height:8px"></div>
+      <button class="ghost" onclick="saveTplAs()">➕ حفظ كقالب</button>
+      <div id="tplList" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
       <label style="margin-top:0">بيانات دخول وكيل النيابة</label>
       <input id="accPU" placeholder="اسم المستخدم">
       <div style="height:8px"></div>
@@ -207,6 +221,13 @@ function visibleSummons() { const o = ownerId(); return summons.filter(e => (e.o
 let summons = [];
 let contacts = {};
 let secretaryPhone = '';
+const DEFAULT_TPL = ['السلام عليكم',
+  'معك النيابة الإدارية بملوي',
+  'مطلوب حضور {الاسم} للتحقيق في القضية رقم {رقم القضية} لسنة {السنة}',
+  'وذلك يوم {اليوم} الساعة {الساعة}',
+  'يجب إحضار بطاقة الرقم القومي، وعدم التخلف عن الحضور'].join('\n');
+let msgTpl = DEFAULT_TPL;
+let msgTpls = [];
 
 const STATUSES = ['لم يُخطر', 'تم الاتصال', 'أكد الحضور', 'حضر', 'تخلف'];
 
@@ -306,13 +327,65 @@ function dayDiff(dstr) {
   const d = new Date(dstr + 'T00:00:00');
   return Math.round((d - n) / 86400000);
 }
-function msgText(e) {
-  return ['السلام عليكم',
-    'معك النيابة الإدارية بملوي',
-    'مطلوب حضور ' + e.name + ' للتحقيق في القضية رقم ' + (e.caseNo || '—') + ' لسنة ' + (e.year || ''),
-    'وذلك يوم ' + fmtDate(e.date) + ' الساعة ' + fmtTime(e.time),
-    'يجب إحضار بطاقة الرقم القومي، وعدم التخلف عن الحضور'].join('\n');
+function applyTpl(tpl, e) {
+  return (tpl || DEFAULT_TPL)
+    .split('{الاسم}').join(e.name || '')
+    .split('{الصفة}').join(e.kind || '')
+    .split('{رقم القضية}').join(e.caseNo || '—')
+    .split('{السنة}').join(e.year || '')
+    .split('{اليوم}').join(fmtDate(e.date))
+    .split('{الساعة}').join(fmtTime(e.time));
 }
+function msgText(e) { return applyTpl(msgTpl, e); }
+
+function renderTpls() {
+  const box = document.getElementById('tplList');
+  if (!box) return;
+  if (!msgTpls.length) { box.innerHTML = '<p style="font-size:13px;color:#5b6b63">لا توجد قوالب محفوظة بعد</p>'; return; }
+  box.innerHTML = msgTpls.map((t, i) =>
+    '<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #eef1ee">' +
+    '<span style="flex:1;font-weight:700">' + esc(t.name) + '</span>' +
+    '<button class="ghost" style="width:auto;margin:0;padding:7px 12px" onclick="useTpl(' + i + ')">استخدام</button>' +
+    '<button class="ghost" style="width:auto;margin:0;padding:7px 12px" onclick="delTpl(' + i + ')">حذف</button></div>').join('');
+}
+window.previewTpl = function() {
+  const ta = document.getElementById('tplText');
+  const sample = { name: 'اسم المطلوب', kind: 'شاهد', caseNo: '123', year: '2026', date: new Date().toISOString().slice(0, 10), time: '10:00' };
+  alert(applyTpl(ta.value, sample));
+};
+window.saveTpl = async function() {
+  const ta = document.getElementById('tplText');
+  if (!ta.value.trim()) { toast('اكتب نص الرسالة أولاً'); return; }
+  msgTpl = ta.value;
+  try { await setDoc(doc(db, 'settings', 'main'), { msgTpl: msgTpl }, { merge: true }); toast('تم حفظ الرسالة'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.saveTplAs = async function() {
+  const ta = document.getElementById('tplText');
+  const nm = document.getElementById('tplName').value.trim();
+  if (!nm) { toast('اكتب اسم القالب'); return; }
+  if (!ta.value.trim()) { toast('اكتب نص الرسالة أولاً'); return; }
+  msgTpls = msgTpls.filter(t => t.name !== nm);
+  msgTpls.push({ name: nm, text: ta.value });
+  try {
+    await setDoc(doc(db, 'settings', 'main'), { msgTpls: msgTpls }, { merge: true });
+    document.getElementById('tplName').value = '';
+    renderTpls(); toast('تم حفظ القالب');
+  } catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.useTpl = function(i) {
+  const t = msgTpls[i]; if (!t) return;
+  document.getElementById('tplText').value = t.text;
+  msgTpl = t.text;
+  setDoc(doc(db, 'settings', 'main'), { msgTpl: msgTpl }, { merge: true }).then(() => toast('تم اختيار قالب ' + t.name)).catch(() => toast('حدث خطأ'));
+};
+window.delTpl = async function(i) {
+  const t = msgTpls[i]; if (!t) return;
+  if (!confirm('حذف قالب ' + t.name + '؟')) return;
+  msgTpls.splice(i, 1);
+  try { await setDoc(doc(db, 'settings', 'main'), { msgTpls: msgTpls }, { merge: true }); renderTpls(); toast('تم الحذف'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
 
 window.setRole = function(r) {
   role = r; localStorage.setItem('esharat_role', r); render();
@@ -495,6 +568,15 @@ onSnapshot(collection(db, 'contacts'), snap => {
 onSnapshot(doc(db, 'settings', 'main'), d => {
   if (d.exists()) {
     secretaryPhone = d.data().secretaryPhone || '';
+    if (typeof d.data().msgTpl === 'string' && d.data().msgTpl) {
+      msgTpl = d.data().msgTpl;
+      const ta = document.getElementById('tplText');
+      if (ta && document.activeElement !== ta) ta.value = msgTpl;
+    } else {
+      const ta = document.getElementById('tplText');
+      if (ta && document.activeElement !== ta && !ta.value) ta.value = msgTpl;
+    }
+    if (Array.isArray(d.data().msgTpls)) { msgTpls = d.data().msgTpls; renderTpls(); }
     if (d.data().accounts) {
       accounts = d.data().accounts;
       const f = [['accPU','prosecutor','user'],['accPP','prosecutor','pass'],['accSU','secretary','user'],['accSP','secretary','pass']];
