@@ -8,11 +8,15 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'method' });
   }
   const token = process.env.WHATSAPP_TOKEN;
-  const phoneId = process.env.WHATSAPP_PHONE_ID || '1541109429075120';
   if (!token) {
     return res.status(200).json({ ok: false, error: 'not_configured' });
   }
   const body = req.body || {};
+  // The sending number is linked separately: the site passes the currently
+  // linked phone number ID (saved from the standalone linking page), so the
+  // number can be added or changed at any time without touching this code.
+  const phoneId = String(body.phoneId || '').replace(/[^0-9]/g, '') ||
+    process.env.WHATSAPP_PHONE_ID || '1541109429075120';
   const to = String(body.to || '').replace(/[^0-9]/g, '');
   if (!to) {
     return res.status(200).json({ ok: false, error: 'no_phone' });
