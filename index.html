@@ -81,8 +81,8 @@
         <button data-k="موظف" onclick="setKind(this)">موظف</button>
       </div>
 
-      <label>رقم الموبايل</label>
-      <input id="fPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx">
+      <label>رقم الموبايل (اختياري)</label>
+      <input id="fPhone" type="tel" inputmode="tel" placeholder="سيبه فاضي لو الرقم مع السكرتير">
 
       <label>طريقة الوصول</label>
       <select id="fReach">
@@ -422,7 +422,6 @@ window.addSummons = async function() {
   const year = document.getElementById('fYear').value.trim() || ('' + new Date().getFullYear());
   const note = document.getElementById('fNote').value.trim();
   if (!name || !kind || !date || !time) { toast('املأ الاسم والصفة واليوم والساعة'); return; }
-  if (reach === 'رقم محفوظ' && !phone) { toast('اكتب رقم الموبايل'); return; }
   try {
     await addDoc(collection(db, 'summons'), {
       name, kind, phone, reach, date, time, caseNo, year, note,
