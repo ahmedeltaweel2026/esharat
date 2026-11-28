@@ -126,7 +126,7 @@
       <button class="ghost hidden" id="cancelEditBtn" onclick="cancelEdit()" style="margin-top:8px">إلغاء التعديل</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="secCard">
       <label style="margin-top:0">رقم واتساب السكرتير</label>
       <input id="secPhone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx">
       <div style="height:10px"></div>
@@ -134,7 +134,7 @@
       <button class="ghost" onclick="copyList()">نسخ قائمة المطلوبين</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="tplCard">
       <label style="margin-top:0">📝 رسالة الاستدعاء والقوالب</label>
       <p style="font-size:13px;color:#5b6b63;line-height:1.9">اكتب نص الرسالة، والرموز دي هتتبدل ببيانات كل مطلوب: {الاسم} {الصفة} {رقم القضية} {السنة} {اليوم} {الساعة}</p>
       <textarea id="tplText" rows="7" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #d8dcd9;border-radius:10px;font-family:inherit;font-size:15px;line-height:1.9"></textarea>
@@ -148,14 +148,14 @@
       <div id="tplList" style="margin-top:10px"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="waCard">
       <label style="margin-top:0">🔗 ربط رقم واتساب الإرسال</label>
       <p style="font-size:13px;color:#5b6b63;line-height:1.9">ربط الرقم خطوة منفصلة تمامًا عن باقي النظام. تقدر تربط رقم جديد أو تغيّر الرقم في أي وقت من صفحة الربط المستقلة، من غير ما يأثر على الطلبات أو الرسائل.</p>
       <div id="waLinkState" style="font-size:14px;margin-bottom:8px">الحالة: لا يوجد رقم مربوط بعد</div>
       <button class="gold" onclick="window.open('rabt.html','_blank')">فتح صفحة الربط</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="accCard">
       <label style="margin-top:0">بيانات دخول وكيل النيابة</label>
       <input id="accPU" placeholder="اسم المستخدم">
       <div style="height:8px"></div>
@@ -168,7 +168,7 @@
       <button class="ghost" onclick="saveAccounts()">حفظ بيانات الدخول</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="linkCard">
       <label style="margin-top:0">ربط السكرتير بوكيل النيابة</label>
       <p style="font-size:13px;color:#5b6b63;line-height:1.9">أضف حساب وكيل نيابة، ثم أضف سكرتيره واختر الوكيل التابع له. كل سكرتير يشاهد طلبات وكيله فقط.</p>
       <label>حساب وكيل نيابة جديد</label>
@@ -196,6 +196,7 @@
     <button class="tabbtn" data-t="reports" onclick="switchTab('reports')">التقارير</button>
     <button class="tabbtn" data-t="dir" onclick="switchTab('dir')">دليل الأرقام</button>
     <button class="tabbtn" data-t="arch" onclick="switchTab('arch')">الأرشيف</button>
+    <button class="tabbtn" data-t="admin" id="adminTabBtn" onclick="switchTab('admin')">الإدارة</button>
   </div>
 
   <div id="tab-soon"><div id="soonList"></div></div>
@@ -219,6 +220,8 @@
     <input id="archSearch" placeholder="ابحث بالاسم في الأرشيف" oninput="archSearchFn(this.value)" style="margin-bottom:10px">
     <div id="archList"></div>
   </div>
+  <div id="tab-admin" class="hidden"></div>
+  <div id="secSendSlot"></div>
   </div>
 </div>
 <div id="toast"></div>
@@ -259,6 +262,7 @@ let contactInfo = {};
 let reportPeriod = 'week';
 let dirQuery = '';
 let archQuery = '';
+let dirDeleted = [];
 
 function ownerId() { return role === 'secretary' ? (authData && authData.boss ? authData.boss : accounts.prosecutor.user) : (currentUser || accounts.prosecutor.user); }
 function visibleSummons() { const o = ownerId(); return summons.filter(e => (e.owner || accounts.prosecutor.user) === o); }
@@ -478,6 +482,7 @@ window.addSummons = async function() {
     }
     const cdata = { name: name, kind: kind };
     if (phone) cdata.phone = phone;
+    await undelName(name);
     await setDoc(doc(db, 'contacts', name), cdata, { merge: true });
   } catch (e) { toast('حدث خطأ، تأكد من الإنترنت وحاول مرة أخرى'); }
 };
@@ -531,6 +536,51 @@ window.newRequestFor = function(name) {
   document.getElementById('addCard').classList.remove('hidden');
   document.getElementById('addCard').scrollIntoView({ behavior: 'smooth' });
   toast('اختر يوم الحضور والساعة');
+};
+async function undelName(name) {
+  if (dirDeleted.indexOf(name) >= 0) {
+    dirDeleted = dirDeleted.filter(x => x !== name);
+    try { await setDoc(doc(db, 'settings', 'main'), { dirDeleted: dirDeleted }, { merge: true }); } catch (e) {}
+  }
+}
+window.editContact = async function(name) {
+  const info = contactInfo[name] || {};
+  const nn = prompt('الاسم:', name);
+  if (nn === null) return;
+  const newName = nn.trim() || name;
+  const curLocal = info.phone ? (info.phone.length === 12 && info.phone.indexOf('20') === 0 ? '0' + info.phone.substring(2) : info.phone) : '';
+  const np = prompt('رقم الموبايل (سيبه فاضي لو مفيش رقم):', curLocal);
+  if (np === null) return;
+  const nk = prompt('الصفة:', info.kind || '');
+  if (nk === null) return;
+  const ph = normPhone(np);
+  try {
+    if (newName !== name) {
+      const data = { name: newName, kind: nk.trim(), phone: ph || info.phone || '' };
+      await setDoc(doc(db, 'contacts', newName), data);
+      await deleteDoc(doc(db, 'contacts', name));
+      if (dirDeleted.indexOf(name) < 0) {
+        dirDeleted.push(name);
+        await setDoc(doc(db, 'settings', 'main'), { dirDeleted: dirDeleted }, { merge: true });
+      }
+      await undelName(newName);
+      toast('تم تعديل الاسم');
+    } else {
+      await setDoc(doc(db, 'contacts', name), { name: name, kind: nk.trim(), phone: ph }, { merge: true });
+      toast('تم حفظ التعديل');
+    }
+  } catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.delContact = async function(name) {
+  if (!confirm('حذف ' + name + ' من دليل الأرقام؟')) return;
+  try {
+    await deleteDoc(doc(db, 'contacts', name));
+    if (dirDeleted.indexOf(name) < 0) {
+      dirDeleted.push(name);
+      await setDoc(doc(db, 'settings', 'main'), { dirDeleted: dirDeleted }, { merge: true });
+    }
+    toast('تم الحذف من الدليل');
+  } catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
 };
 
 window.setStatus = async function(id, st) {
@@ -648,7 +698,7 @@ function renderDir() {
     if (contactInfo[n].phone) byName[n].phone = contactInfo[n].phone;
     if (contactInfo[n].kind) byName[n].kind = contactInfo[n].kind;
   });
-  let names = Object.keys(byName);
+  let names = Object.keys(byName).filter(n => dirDeleted.indexOf(n) < 0);
   if (dirQuery) names = names.filter(n => n.indexOf(dirQuery) >= 0);
   names.sort((a, b) => (byName[b].count - byName[a].count) || a.localeCompare(b));
   if (!names.length) { box.innerHTML = '<div class="card empty">لا توجد أسماء محفوظة بعد</div>'; return; }
@@ -656,6 +706,7 @@ function renderDir() {
   box.innerHTML = names.map(n => {
     const c = byName[n];
     const local = c.phone && c.phone.length === 12 && c.phone.indexOf('20') === 0 ? '0' + c.phone.substring(2) : c.phone;
+    const jsn = esc(n).split("'").join("\\'");
     return '<div class="card person">' +
       '<div class="name">' + esc(n) + (c.kind ? ' <span class="chip">' + esc(c.kind) + '</span>' : '') + '</div>' +
       '<div class="info">' + (c.phone ? 'الرقم: ' + esc(local) + '<br>' : 'لا يوجد رقم محفوظ<br>') +
@@ -663,7 +714,9 @@ function renderDir() {
       '<div class="btns">' +
         (c.phone ? '<a class="btn wa" target="_blank" href="https://wa.me/' + c.phone + '">واتساب</a>' +
                    '<a class="btn call" href="tel:+' + c.phone + '">اتصال</a>' : '') +
-        (isSec ? '' : '<button class="btn edit" onclick="newRequestFor(\'' + esc(n).split("'").join("\\'") + '\')">طلب جديد</button>') +
+        (isSec ? '' : '<button class="btn edit" onclick="newRequestFor(\'' + jsn + '\')">طلب جديد</button>' +
+                      '<button class="btn edit" onclick="editContact(\'' + jsn + '\')">تعديل</button>' +
+                      '<button class="btn copy" onclick="delContact(\'' + jsn + '\')">حذف</button>') +
       '</div></div>';
   }).join('');
 }
@@ -703,6 +756,11 @@ function render() {
   if (!logged) return;
   document.getElementById('whoAmI').textContent = (role === 'prosecutor' ? 'وكيل النيابة' : 'سكرتير التحقيق') + ' - ' + currentUser;
   document.getElementById('prosecutorView').classList.toggle('hidden', role !== 'prosecutor');
+  const atb = document.getElementById('adminTabBtn');
+  if (atb) atb.classList.toggle('hidden', role !== 'prosecutor');
+  const sslot = document.getElementById('secSendSlot');
+  if (sslot) sslot.classList.toggle('hidden', role !== 'prosecutor');
+  if (role !== 'prosecutor' && currentTab === 'admin') currentTab = 'soon';
   if (secretaryPhone && !document.getElementById('secPhone').value)
     document.getElementById('secPhone').value = secretaryPhone.length === 12 && secretaryPhone.indexOf('20') === 0 ? '0' + secretaryPhone.substring(2) : secretaryPhone;
 
@@ -729,7 +787,7 @@ function render() {
   if (archQuery) archived = archived.filter(e => (e.name || '').indexOf(archQuery) >= 0);
 
   document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.getAttribute('data-t') === currentTab));
-  ['soon','all','reports','dir','arch'].forEach(t => {
+  ['soon','all','reports','dir','arch','admin'].forEach(t => {
     const p = document.getElementById('tab-' + t);
     if (p) p.classList.toggle('hidden', currentTab !== t);
   });
@@ -765,6 +823,18 @@ document.getElementById('secPhone').addEventListener('change', async function() 
   try { await setDoc(doc(db, 'settings', 'main'), { secretaryPhone: p }, { merge: true }); } catch (e) {}
 });
 
+// نقل كروت الإعدادات إلى تبويب الإدارة، وكارت الإرسال للسكرتير تحت القوائم
+(function relocateCards() {
+  const adminBox = document.getElementById('tab-admin');
+  ['tplCard','accCard','linkCard','waCard'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && adminBox) adminBox.appendChild(el);
+  });
+  const secSlot = document.getElementById('secSendSlot');
+  const secCard = document.getElementById('secCard');
+  if (secCard && secSlot) secSlot.appendChild(secCard);
+})();
+
 onSnapshot(collection(db, 'summons'), snap => {
   summons = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   render();
@@ -796,6 +866,7 @@ onSnapshot(doc(db, 'settings', 'main'), d => {
       if (ta && document.activeElement !== ta && !ta.value) ta.value = msgTpl;
     }
     if (Array.isArray(d.data().msgTpls)) { msgTpls = d.data().msgTpls; renderTpls(); }
+    if (Array.isArray(d.data().dirDeleted)) dirDeleted = d.data().dirDeleted;
     if (d.data().accounts) {
       accounts = d.data().accounts;
       const f = [['accPU','prosecutor','user'],['accPP','prosecutor','pass'],['accSU','secretary','user'],['accSP','secretary','pass']];
