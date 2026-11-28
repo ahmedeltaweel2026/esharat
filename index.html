@@ -33,7 +33,10 @@
   .chip.soon { background: #fef3c7; color: #92400e; }
   .btns { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
   .btn { flex: 1; min-width: 96px; text-align: center; text-decoration: none; padding: 12px 6px; font-size: 16px; font-weight: bold; border-radius: 10px; color: #fff; border: none; cursor: pointer; font-family: inherit; }
-  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; } .auto { background: #b45309; }
+  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; } .auto { background: #b45309; } .edit { background: #0e7490; }
+  .tabs { display: flex; gap: 6px; margin: 14px 0 10px; flex-wrap: wrap; }
+  .tabbtn { flex: 1; min-width: 100px; padding: 11px 4px; font-size: 15px; font-weight: bold; border-radius: 10px; border: 2px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; color: #44554c; }
+  .tabbtn.on { background: #14532d; color: #fff; border-color: #14532d; }
   .status { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
   .status button { flex: 1; min-width: 80px; padding: 10px 4px; font-size: 14px; border-radius: 8px; border: 1.5px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; }
   .status button.on { background: #dcfce7; border-color: #16a34a; font-weight: bold; }
@@ -67,7 +70,9 @@
 
   <!-- شاشة وكيل النيابة -->
   <div id="prosecutorView">
-    <div class="card">
+    <button class="add" style="margin:0 0 12px" onclick="toggleAdd()">➕ طلب جديد</button>
+    <div class="card hidden" id="addCard">
+      <h2 id="formTitle" style="margin:0 0 4px">طلب جديد</h2>
       <label>اسم المطلوب</label>
       <input id="fName" list="savedNames" placeholder="اكتب الاسم" autocomplete="off">
       <datalist id="savedNames"></datalist>
@@ -79,6 +84,7 @@
         <button data-k="شاكي" onclick="setKind(this)">شاكي</button>
         <button data-k="مشكو في حقه" onclick="setKind(this)">مشكو في حقه</button>
         <button data-k="موظف" onclick="setKind(this)">موظف</button>
+        <button data-k="فاحص" onclick="setKind(this)">فاحص</button>
       </div>
 
       <label>رقم الموبايل (اختياري)</label>
@@ -116,7 +122,8 @@
       <label>ملاحظة (اختياري)</label>
       <input id="fNote" placeholder="أي ملاحظة">
 
-      <button class="add" onclick="addSummons()">➕ إضافة الطلب</button>
+      <button class="add" id="addBtn" onclick="addSummons()">➕ إضافة الطلب</button>
+      <button class="ghost hidden" id="cancelEditBtn" onclick="cancelEdit()" style="margin-top:8px">إلغاء التعديل</button>
     </div>
 
     <div class="card">
@@ -182,12 +189,36 @@
     </div>
   </div>
 
-  <!-- قائمة الطلبات -->
-  <h2 id="todayTitle">مطلوبو اليوم وبكرة</h2>
-  <div id="soonList"></div>
+  <!-- تبويبات الأقسام -->
+  <div class="tabs">
+    <button class="tabbtn on" data-t="soon" onclick="switchTab('soon')">اليوم وبكرة</button>
+    <button class="tabbtn" data-t="all" onclick="switchTab('all')">كل الطلبات</button>
+    <button class="tabbtn" data-t="reports" onclick="switchTab('reports')">التقارير</button>
+    <button class="tabbtn" data-t="dir" onclick="switchTab('dir')">دليل الأرقام</button>
+    <button class="tabbtn" data-t="arch" onclick="switchTab('arch')">الأرشيف</button>
+  </div>
 
-  <h2>كل الطلبات</h2>
-  <div id="list"></div>
+  <div id="tab-soon"><div id="soonList"></div></div>
+  <div id="tab-all" class="hidden"><div id="list"></div></div>
+  <div id="tab-reports" class="hidden">
+    <div class="card">
+      <label style="margin-top:0">فترة التقرير</label>
+      <div class="kinds" id="repBtns">
+        <button data-p="week" class="on" onclick="setReportPeriod(this)">آخر أسبوع</button>
+        <button data-p="month" onclick="setReportPeriod(this)">آخر شهر</button>
+        <button data-p="all" onclick="setReportPeriod(this)">الكل</button>
+      </div>
+      <div id="reportBody" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div id="tab-dir" class="hidden">
+    <input id="dirSearch" placeholder="ابحث بالاسم في الدليل" oninput="dirSearchFn(this.value)" style="margin-bottom:10px">
+    <div id="dirList"></div>
+  </div>
+  <div id="tab-arch" class="hidden">
+    <input id="archSearch" placeholder="ابحث بالاسم في الأرشيف" oninput="archSearchFn(this.value)" style="margin-bottom:10px">
+    <div id="archList"></div>
+  </div>
   </div>
 </div>
 <div id="toast"></div>
@@ -222,6 +253,12 @@ let accounts = {
   secretary: { user: 'Ahmed', pass: '2026' }
 };
 let kind = '';
+let currentTab = 'soon';
+let editingId = null;
+let contactInfo = {};
+let reportPeriod = 'week';
+let dirQuery = '';
+let archQuery = '';
 
 function ownerId() { return role === 'secretary' ? (authData && authData.boss ? authData.boss : accounts.prosecutor.user) : (currentUser || accounts.prosecutor.user); }
 function visibleSummons() { const o = ownerId(); return summons.filter(e => (e.owner || accounts.prosecutor.user) === o); }
@@ -423,18 +460,77 @@ window.addSummons = async function() {
   const note = document.getElementById('fNote').value.trim();
   if (!name || !kind || !date || !time) { toast('املأ الاسم والصفة واليوم والساعة'); return; }
   try {
-    await addDoc(collection(db, 'summons'), {
-      name, kind, phone, reach, date, time, caseNo, year, note,
-      owner: ownerId(),
-      status: 'لم يُخطر', createdAt: Date.now()
-    });
-    if (phone) await setDoc(doc(db, 'contacts', name), { name, phone });
-    document.getElementById('fName').value = '';
-    document.getElementById('fPhone').value = '';
-    document.getElementById('fCase').value = '';
-    document.getElementById('fNote').value = '';
-    toast('تمت إضافة الطلب');
+    if (editingId) {
+      await updateDoc(doc(db, 'summons', editingId), { name, kind, phone, reach, date, time, caseNo, year, note });
+      toast('تم حفظ التعديل');
+      cancelEdit();
+    } else {
+      await addDoc(collection(db, 'summons'), {
+        name, kind, phone, reach, date, time, caseNo, year, note,
+        owner: ownerId(),
+        status: 'لم يُخطر', createdAt: Date.now()
+      });
+      document.getElementById('fName').value = '';
+      document.getElementById('fPhone').value = '';
+      document.getElementById('fCase').value = '';
+      document.getElementById('fNote').value = '';
+      toast('تمت إضافة الطلب');
+    }
+    const cdata = { name: name, kind: kind };
+    if (phone) cdata.phone = phone;
+    await setDoc(doc(db, 'contacts', name), cdata, { merge: true });
   } catch (e) { toast('حدث خطأ، تأكد من الإنترنت وحاول مرة أخرى'); }
+};
+
+window.toggleAdd = function() {
+  document.getElementById('addCard').classList.toggle('hidden');
+};
+window.editSummons = function(id) {
+  const e = summons.find(x => x.id === id); if (!e) return;
+  editingId = id;
+  document.getElementById('fName').value = e.name || '';
+  document.getElementById('fPhone').value = e.phone ? (e.phone.length === 12 && e.phone.indexOf('20') === 0 ? '0' + e.phone.substring(2) : e.phone) : '';
+  document.getElementById('fReach').value = e.reach || 'رقم محفوظ';
+  document.getElementById('fDate').value = e.date || '';
+  document.getElementById('fTime').value = e.time || '';
+  document.getElementById('fCase').value = e.caseNo || '';
+  document.getElementById('fYear').value = e.year || '';
+  document.getElementById('fNote').value = e.note || '';
+  kind = e.kind || '';
+  document.querySelectorAll('#kindBtns button').forEach(b => b.classList.toggle('on', b.getAttribute('data-k') === kind));
+  document.getElementById('formTitle').textContent = 'تعديل الطلب';
+  document.getElementById('addBtn').textContent = '💾 حفظ التعديل';
+  document.getElementById('cancelEditBtn').classList.remove('hidden');
+  document.getElementById('addCard').classList.remove('hidden');
+  document.getElementById('addCard').scrollIntoView({ behavior: 'smooth' });
+};
+window.cancelEdit = function() {
+  editingId = null;
+  ['fName','fPhone','fCase','fNote'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('formTitle').textContent = 'طلب جديد';
+  document.getElementById('addBtn').textContent = '➕ إضافة الطلب';
+  document.getElementById('cancelEditBtn').classList.add('hidden');
+  document.getElementById('addCard').classList.add('hidden');
+};
+window.switchTab = function(t) { currentTab = t; render(); };
+window.setReportPeriod = function(btn) {
+  reportPeriod = btn.getAttribute('data-p');
+  document.querySelectorAll('#repBtns button').forEach(b => b.classList.toggle('on', b === btn));
+  render();
+};
+window.dirSearchFn = function(v) { dirQuery = v.trim(); render(); };
+window.archSearchFn = function(v) { archQuery = v.trim(); render(); };
+window.newRequestFor = function(name) {
+  const info = contactInfo[name] || {};
+  document.getElementById('fName').value = name;
+  document.getElementById('fPhone').value = info.phone ? (info.phone.length === 12 && info.phone.indexOf('20') === 0 ? '0' + info.phone.substring(2) : info.phone) : '';
+  if (info.kind) {
+    kind = info.kind;
+    document.querySelectorAll('#kindBtns button').forEach(b => b.classList.toggle('on', b.getAttribute('data-k') === kind));
+  }
+  document.getElementById('addCard').classList.remove('hidden');
+  document.getElementById('addCard').scrollIntoView({ behavior: 'smooth' });
+  toast('اختر يوم الحضور والساعة');
 };
 
 window.setStatus = async function(id, st) {
@@ -520,6 +616,7 @@ function cardHTML(e, conflict) {
       (e.phone ? '<a class="btn wa" target="_blank" href="' + wa + '">واتساب</a>' +
                  '<a class="btn call" href="tel:+' + e.phone + '">اتصال</a>' : '') +
       '<button class="btn copy" onclick="copyMsg(\'' + e.id + '\')">نسخ الرسالة</button>' +
+      (isSec ? '' : '<button class="btn edit" onclick="editSummons(\'' + e.id + '\')">تعديل</button>') +
       (e.phone ? '<button class="btn auto" onclick="autoSend(\'' + e.id + '\')">📤 إرسال تلقائي</button>' : '') +
     '</div>' +
     '<div class="status">' +
@@ -533,6 +630,70 @@ function cardHTML(e, conflict) {
     (isSec ? '' : '<button class="del" onclick="delSummons(\'' + e.id + '\')">حذف الطلب</button>') +
   '</div>';
   return h;
+}
+
+function renderDir() {
+  const box = document.getElementById('dirList');
+  if (!box) return;
+  const byName = {};
+  visibleSummons().forEach(e => {
+    if (!byName[e.name]) byName[e.name] = { count: 0, last: '', phone: '', kind: '' };
+    byName[e.name].count++;
+    if ((e.date || '') > byName[e.name].last) byName[e.name].last = e.date;
+    if (e.phone) byName[e.name].phone = e.phone;
+    if (e.kind) byName[e.name].kind = e.kind;
+  });
+  Object.keys(contactInfo).forEach(n => {
+    if (!byName[n]) byName[n] = { count: 0, last: '', phone: '', kind: '' };
+    if (contactInfo[n].phone) byName[n].phone = contactInfo[n].phone;
+    if (contactInfo[n].kind) byName[n].kind = contactInfo[n].kind;
+  });
+  let names = Object.keys(byName);
+  if (dirQuery) names = names.filter(n => n.indexOf(dirQuery) >= 0);
+  names.sort((a, b) => (byName[b].count - byName[a].count) || a.localeCompare(b));
+  if (!names.length) { box.innerHTML = '<div class="card empty">لا توجد أسماء محفوظة بعد</div>'; return; }
+  const isSec = role === 'secretary';
+  box.innerHTML = names.map(n => {
+    const c = byName[n];
+    const local = c.phone && c.phone.length === 12 && c.phone.indexOf('20') === 0 ? '0' + c.phone.substring(2) : c.phone;
+    return '<div class="card person">' +
+      '<div class="name">' + esc(n) + (c.kind ? ' <span class="chip">' + esc(c.kind) + '</span>' : '') + '</div>' +
+      '<div class="info">' + (c.phone ? 'الرقم: ' + esc(local) + '<br>' : 'لا يوجد رقم محفوظ<br>') +
+      'اتطلب ' + c.count + ' مرة' + (c.last ? ' - آخر مرة: ' + fmtDate(c.last) : '') + '</div>' +
+      '<div class="btns">' +
+        (c.phone ? '<a class="btn wa" target="_blank" href="https://wa.me/' + c.phone + '">واتساب</a>' +
+                   '<a class="btn call" href="tel:+' + c.phone + '">اتصال</a>' : '') +
+        (isSec ? '' : '<button class="btn edit" onclick="newRequestFor(\'' + esc(n).split("'").join("\\'") + '\')">طلب جديد</button>') +
+      '</div></div>';
+  }).join('');
+}
+
+function renderReports() {
+  const box = document.getElementById('reportBody');
+  if (!box) return;
+  const limit = reportPeriod === 'week' ? -7 : (reportPeriod === 'month' ? -30 : null);
+  const items = visibleSummons().filter(e => limit === null || dayDiff(e.date) >= limit);
+  if (!items.length) { box.innerHTML = '<p style="font-size:14px;color:#5b6b63">لا توجد طلبات في الفترة دي</p>'; return; }
+  const byName = {};
+  items.forEach(e => {
+    if (!byName[e.name]) byName[e.name] = { kind: e.kind, dates: [] };
+    byName[e.name].dates.push(e);
+  });
+  const tot = items.length;
+  const attended = items.filter(e => e.status === 'حضر').length;
+  const absent = items.filter(e => e.status === 'تخلف').length;
+  const confirmed = items.filter(e => e.status === 'أكد الحضور').length;
+  let h = '<div style="font-size:15px;line-height:2"><b>إجمالي الطلبات:</b> ' + tot +
+    ' &nbsp;|&nbsp; <b>حضر:</b> ' + attended +
+    ' &nbsp;|&nbsp; <b>تخلف:</b> ' + absent +
+    ' &nbsp;|&nbsp; <b>أكد الحضور:</b> ' + confirmed + '</div>';
+  Object.keys(byName).sort().forEach(n => {
+    const g = byName[n];
+    g.dates.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    h += '<div style="border-top:1px solid #eef1ee;padding:8px 0"><b>' + esc(n) + '</b> <span class="chip">' + esc(g.kind || '') + '</span> - اتطلب ' + g.dates.length + ' مرة<br>' +
+      g.dates.map(e => '<span style="font-size:14px;color:#44554c">' + fmtDate(e.date) + ' - ' + esc(e.status) + '</span>').join('<br>') + '</div>';
+  });
+  box.innerHTML = h;
 }
 
 function render() {
@@ -562,20 +723,42 @@ function render() {
   const counts = {};
   visibleSummons().forEach(e => { const k = e.date + ' ' + e.time; counts[k] = (counts[k] || 0) + 1; });
   const sorted = visibleSummons().sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const isArch = e => dayDiff(e.date) < 0 || e.status === 'حضر' || e.status === 'تخلف';
+  const active = sorted.filter(e => !isArch(e));
+  let archived = sorted.filter(isArch).slice().reverse();
+  if (archQuery) archived = archived.filter(e => (e.name || '').indexOf(archQuery) >= 0);
 
-  const soon = sorted.filter(e => dayDiff(e.date) === 0 || dayDiff(e.date) === 1);
+  document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.getAttribute('data-t') === currentTab));
+  ['soon','all','reports','dir','arch'].forEach(t => {
+    const p = document.getElementById('tab-' + t);
+    if (p) p.classList.toggle('hidden', currentTab !== t);
+  });
+
+  const soon = active.filter(e => dayDiff(e.date) === 0 || dayDiff(e.date) === 1);
   document.getElementById('soonList').innerHTML = soon.length
     ? soon.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
     : '<div class="card empty">لا يوجد مطلوبون اليوم أو بكرة</div>';
 
-  document.getElementById('list').innerHTML = sorted.length
-    ? sorted.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
+  document.getElementById('list').innerHTML = active.length
+    ? active.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
     : '<div class="card empty">لا توجد طلبات بعد</div>';
+
+  document.getElementById('archList').innerHTML = archived.length
+    ? archived.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
+    : '<div class="card empty">الأرشيف فاضي</div>';
+
+  renderDir();
+  renderReports();
 }
 
 document.getElementById('fName').addEventListener('change', function() {
   const p = contacts[this.value.trim()];
   if (p) document.getElementById('fPhone').value = p.length === 12 && p.indexOf('20') === 0 ? '0' + p.substring(2) : p;
+  const info = contactInfo[this.value.trim()];
+  if (info && info.kind) {
+    kind = info.kind;
+    document.querySelectorAll('#kindBtns button').forEach(b => b.classList.toggle('on', b.getAttribute('data-k') === kind));
+  }
 });
 document.getElementById('secPhone').addEventListener('change', async function() {
   const p = normPhone(this.value); if (!p) return;
@@ -591,7 +774,11 @@ onSnapshot(collection(db, 'users'), snap => {
   render();
 });
 onSnapshot(collection(db, 'contacts'), snap => {
-  contacts = {}; snap.docs.forEach(d => { contacts[d.data().name] = d.data().phone; });
+  contacts = {}; contactInfo = {};
+  snap.docs.forEach(d => {
+    contacts[d.data().name] = d.data().phone;
+    contactInfo[d.data().name] = { phone: d.data().phone || '', kind: d.data().kind || '' };
+  });
   render();
 });
 onSnapshot(doc(db, 'settings', 'main'), d => {
