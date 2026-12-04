@@ -33,7 +33,7 @@
   .chip.soon { background: #fef3c7; color: #92400e; }
   .btns { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
   .btn { flex: 1; min-width: 96px; text-align: center; text-decoration: none; padding: 12px 6px; font-size: 16px; font-weight: bold; border-radius: 10px; color: #fff; border: none; cursor: pointer; font-family: inherit; }
-  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; } .auto { background: #b45309; } .edit { background: #0e7490; }
+  .wa { background: #22c55e; } .call { background: #2563eb; } .copy { background: #6b7280; } .auto { background: #b45309; } .edit { background: #0e7490; } .cfm { background: #14532d; }
   .tabs { display: flex; gap: 6px; margin: 14px 0 10px; flex-wrap: wrap; }
   .tabbtn { flex: 1; min-width: 100px; padding: 11px 4px; font-size: 15px; font-weight: bold; border-radius: 10px; border: 2px solid #c9d4ce; background: #fff; cursor: pointer; font-family: inherit; color: #44554c; }
   .tabbtn.on { background: #14532d; color: #fff; border-color: #14532d; }
@@ -141,6 +141,10 @@
       <div style="height:8px"></div>
       <button class="ghost" onclick="previewTpl()">👁 معاينة الرسالة</button>
       <button class="ghost" onclick="saveTpl()">💾 حفظ كرسالة حالية</button>
+      <label>✉️ رسالة تأكيد الحضور (تُرسل قبل الموعد بيوم)</label>
+      <textarea id="confirmTplText" rows="6" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #d8dcd9;border-radius:10px;font-family:inherit;font-size:15px;line-height:1.9"></textarea>
+      <div style="height:8px"></div>
+      <button class="ghost" onclick="saveConfirmTpl()">💾 حفظ رسالة التأكيد</button>
       <label>حفظ النص الحالي كقالب جديد باسم</label>
       <input id="tplName" placeholder="مثال: استدعاء، تذكير">
       <div style="height:8px"></div>
@@ -192,6 +196,7 @@
   <!-- تبويبات الأقسام -->
   <div class="tabs">
     <button class="tabbtn on" data-t="soon" onclick="switchTab('soon')">اليوم وبكرة</button>
+    <button class="tabbtn" data-t="confirm" id="confirmTabBtn" onclick="switchTab('confirm')">تأكيد بكرة</button>
     <button class="tabbtn" data-t="all" onclick="switchTab('all')">كل الطلبات</button>
     <button class="tabbtn" data-t="reports" onclick="switchTab('reports')">التقارير</button>
     <button class="tabbtn" data-t="dir" onclick="switchTab('dir')">دليل الأرقام</button>
@@ -200,6 +205,10 @@
   </div>
 
   <div id="tab-soon"><div id="soonList"></div></div>
+  <div id="tab-confirm" class="hidden">
+    <div class="card" style="font-size:15px;line-height:1.9">📌 دول مطلوبين <b>بكرة</b> واتبلغوا قبل كده — لازم يتأكد عليهم <b>النهاردة</b>. ابعت لكل واحد رسالة التأكيد، وبعدها دوس «تم التأكيد».</div>
+    <div id="confirmList"></div>
+  </div>
   <div id="tab-all" class="hidden"><div id="list"></div></div>
   <div id="tab-reports" class="hidden">
     <div class="card">
@@ -277,6 +286,11 @@ const DEFAULT_TPL = ['السلام عليكم',
   'يجب إحضار بطاقة الرقم القومي، وعدم التخلف عن الحضور'].join('\n');
 let msgTpl = DEFAULT_TPL;
 let msgTpls = [];
+const DEFAULT_CONFIRM_TPL = ['السلام عليكم',
+  'معك النيابة الإدارية بملوي',
+  'تأكيد على حضور {الاسم} غداً يوم {اليوم} الساعة {الساعة} للتحقيق',
+  'يجب إحضار بطاقة الرقم القومي، وعدم التخلف عن الحضور'].join('\n');
+let confirmTpl = DEFAULT_CONFIRM_TPL;
 
 const STATUSES = ['لم يُخطر', 'تم الاتصال', 'أكد الحضور', 'حضر', 'تخلف'];
 
@@ -386,6 +400,7 @@ function applyTpl(tpl, e) {
     .split('{الساعة}').join(fmtTime(e.time));
 }
 function msgText(e) { return applyTpl(msgTpl, e); }
+function confirmText(e) { return applyTpl(confirmTpl, e); }
 
 function renderTpls() {
   const box = document.getElementById('tplList');
@@ -436,6 +451,21 @@ window.delTpl = async function(i) {
   catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
 };
 
+window.saveConfirmTpl = async function() {
+  const ta = document.getElementById('confirmTplText');
+  if (!ta.value.trim()) { toast('اكتب نص رسالة التأكيد أولاً'); return; }
+  confirmTpl = ta.value;
+  try { await setDoc(doc(db, 'settings', 'main'), { confirmTpl: confirmTpl }, { merge: true }); toast('تم حفظ رسالة التأكيد'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.setReconf = async function(id) {
+  try { await updateDoc(doc(db, 'summons', id), { reconf: true, reconfAt: Date.now() }); toast('تم تسجيل التأكيد'); }
+  catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
+};
+window.copyConfirm = function(id) {
+  const e = summons.find(x => x.id === id); if (!e) return;
+  navigator.clipboard.writeText(confirmText(e)).then(() => toast('تم نسخ رسالة التأكيد'));
+};
 window.setRole = function(r) {
   role = r; localStorage.setItem('esharat_role', r); render();
 };
@@ -465,14 +495,17 @@ window.addSummons = async function() {
   if (!name || !kind || !date || !time) { toast('املأ الاسم والصفة واليوم والساعة'); return; }
   try {
     if (editingId) {
-      await updateDoc(doc(db, 'summons', editingId), { name, kind, phone, reach, date, time, caseNo, year, note });
+      const old = summons.find(x => x.id === editingId);
+      const upd = { name, kind, phone, reach, date, time, caseNo, year, note };
+      if (old && old.date !== date) { upd.reconf = false; upd.reconfAt = 0; }
+      await updateDoc(doc(db, 'summons', editingId), upd);
       toast('تم حفظ التعديل');
       cancelEdit();
     } else {
       await addDoc(collection(db, 'summons'), {
         name, kind, phone, reach, date, time, caseNo, year, note,
         owner: ownerId(),
-        status: 'لم يُخطر', createdAt: Date.now()
+        status: 'لم يُخطر', reconf: false, createdAt: Date.now()
       });
       document.getElementById('fName').value = '';
       document.getElementById('fPhone').value = '';
@@ -592,7 +625,7 @@ window.reschedule = async function(id) {
   if (!nd) return;
   const nt = prompt('اكتب الساعة الجديدة (مثال 11:00):');
   if (!nt) return;
-  try { await updateDoc(doc(db, 'summons', id), { date: nd, time: nt, status: 'لم يُخطر' }); toast('تم التأجيل'); }
+  try { await updateDoc(doc(db, 'summons', id), { date: nd, time: nt, status: 'لم يُخطر', reconf: false, reconfAt: 0 }); toast('تم التأجيل'); }
   catch (e) { toast('حدث خطأ، حاول مرة أخرى'); }
 };
 window.delSummons = async function(id) {
@@ -662,6 +695,7 @@ function cardHTML(e, conflict) {
     '</div>' +
     (conflict ? '<span class="chip warn">⚠ موعد مكرر: مطلوب آخر في نفس الساعة</span> ' : '') +
     (dayDiff(e.date) === 1 ? '<span class="chip soon">⏰ الحضور بكرة</span>' : '') +
+    (dayDiff(e.date) === 1 && e.reconf ? '<span class="chip">✅ تم التأكيد</span>' : '') +
     '<div class="btns">' +
       (e.phone ? '<a class="btn wa" target="_blank" href="' + wa + '">واتساب</a>' +
                  '<a class="btn call" href="tel:+' + e.phone + '">اتصال</a>' : '') +
@@ -678,6 +712,31 @@ function cardHTML(e, conflict) {
       '<button class="' + (e.status === 'تخلف' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'تخلف\')">تخلف</button>' +
     '</div>' +
     (isSec ? '' : '<button class="del" onclick="delSummons(\'' + e.id + '\')">حذف الطلب</button>') +
+  '</div>';
+  return h;
+}
+
+function confirmCardHTML(e) {
+  const isSec = role === 'secretary';
+  const wa = 'https://wa.me/' + e.phone + '?text=' + encodeURIComponent(confirmText(e));
+  let h = '<div class="card person">' +
+    '<div class="name">' + esc(e.name) + ' <span class="chip">' + esc(e.kind) + '</span></div>' +
+    '<div class="info">الحضور: ' + fmtDate(e.date) + ' - الساعة ' + fmtTime(e.time) + '<br>' +
+    'الحالة: <b>' + esc(e.status) + '</b> - الوصول: ' + esc(e.reach) +
+    (isSec ? '' : (e.caseNo ? '<br>قضية ' + esc(e.caseNo) + ' لسنة ' + esc(e.year) : '') + (e.note ? '<br>ملاحظة: ' + esc(e.note) : '')) +
+    '</div>' +
+    (e.reconf ? '<span class="chip">✅ تم التأكيد عليه</span>' :
+      '<div class="btns">' +
+        (e.phone ? '<a class="btn wa" target="_blank" href="' + wa + '">واتساب تأكيد</a>' +
+                   '<a class="btn call" href="tel:+' + e.phone + '">اتصال</a>' : '') +
+        '<button class="btn copy" onclick="copyConfirm(\'' + e.id + '\')">نسخ رسالة التأكيد</button>' +
+        '<button class="btn cfm" onclick="setReconf(\'' + e.id + '\')">✔ تم التأكيد</button>' +
+      '</div>' +
+      '<div class="status">' +
+        '<button class="' + (e.status === 'أكد الحضور' ? 'on' : '') + '" onclick="setStatus(\'' + e.id + '\',\'أكد الحضور\')">أكد الحضور</button>' +
+        '<button onclick="setStatus(\'' + e.id + '\',\'لم يُخطر\')">لم يرد</button>' +
+        '<button onclick="reschedule(\'' + e.id + '\')">تأجيل</button>' +
+      '</div>') +
   '</div>';
   return h;
 }
@@ -787,7 +846,7 @@ function render() {
   if (archQuery) archived = archived.filter(e => (e.name || '').indexOf(archQuery) >= 0);
 
   document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.getAttribute('data-t') === currentTab));
-  ['soon','all','reports','dir','arch','admin'].forEach(t => {
+  ['soon','confirm','all','reports','dir','arch','admin'].forEach(t => {
     const p = document.getElementById('tab-' + t);
     if (p) p.classList.toggle('hidden', currentTab !== t);
   });
@@ -796,6 +855,15 @@ function render() {
   document.getElementById('soonList').innerHTML = soon.length
     ? soon.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
     : '<div class="card empty">لا يوجد مطلوبون اليوم أو بكرة</div>';
+
+  const tmrw = active.filter(e => dayDiff(e.date) === 1 && e.status !== 'لم يُخطر');
+  const pendingC = tmrw.filter(e => !e.reconf);
+  const doneC = tmrw.filter(e => e.reconf);
+  const ctb = document.getElementById('confirmTabBtn');
+  if (ctb) ctb.textContent = 'تأكيد بكرة' + (pendingC.length ? ' (' + pendingC.length + ')' : '');
+  document.getElementById('confirmList').innerHTML = tmrw.length
+    ? pendingC.map(e => confirmCardHTML(e)).join('') + doneC.map(e => confirmCardHTML(e)).join('')
+    : '<div class="card empty">لا يوجد مطلوبون بكرة محتاجين تأكيد</div>';
 
   document.getElementById('list').innerHTML = active.length
     ? active.map(e => cardHTML(e, counts[e.date + ' ' + e.time] > 1)).join('')
@@ -866,6 +934,14 @@ onSnapshot(doc(db, 'settings', 'main'), d => {
       if (ta && document.activeElement !== ta && !ta.value) ta.value = msgTpl;
     }
     if (Array.isArray(d.data().msgTpls)) { msgTpls = d.data().msgTpls; renderTpls(); }
+    if (typeof d.data().confirmTpl === 'string' && d.data().confirmTpl) {
+      confirmTpl = d.data().confirmTpl;
+      const cta = document.getElementById('confirmTplText');
+      if (cta && document.activeElement !== cta) cta.value = confirmTpl;
+    } else {
+      const cta = document.getElementById('confirmTplText');
+      if (cta && document.activeElement !== cta && !cta.value) cta.value = confirmTpl;
+    }
     if (Array.isArray(d.data().dirDeleted)) dirDeleted = d.data().dirDeleted;
     if (d.data().accounts) {
       accounts = d.data().accounts;
